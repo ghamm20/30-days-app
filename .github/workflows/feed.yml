@@ -1,24 +1,35 @@
 name: Collect headlines
+# Every half hour. GitHub skips a lot of scheduled runs, so each run also lines up the next one:
+# "next" waits 28 minutes in the half-hour environment (Settings, Environments, wait timer). Waiting uses no computer.
+# The schedule is the safety net. It starts things again if that ever stops, and does nothing when the news is fresh.
 on:
   schedule:
-    - cron: '11,41 * * * *'
+    - cron: '4,14,24,34,44,54 * * * *'
   workflow_dispatch:
   push:
     paths: ['feed/**', '.github/workflows/feed.yml']
 permissions:
   contents: write
-concurrency:
-  group: feed
-  cancel-in-progress: false
+  actions: write
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
   feed:
     runs-on: ubuntu-latest
     timeout-minutes: 8
+    outputs:
+      next: ${{ steps.line.outputs.next }}
+      began: ${{ steps.line.outputs.began }}
     steps:
       - uses: actions/checkout@v4
-      - run: mkdir -p out && python3 feed/build_feed.py out/feed.json
-      - name: Save to the feed branch, keeping only the newest copy
+      - name: Collect, unless it was just done
         run: |
+          age=999
+          if git fetch -q --depth 1 origin feed; then age=$(git show FETCH_HEAD:feed.json | python3 -c 'import json,sys,time;print(int((time.time()-json.load(sys.stdin)["t"])/60))' || echo 999); fi
+          echo "The news is $age minutes old"
+          if [ "${{ github.event_name }}" = schedule ] && [ "$age" -lt 25 ]; then exit 0; fi
+          mkdir -p out && python3 feed/build_feed.py out/feed.json
+          # saved to the feed branch, keeping only the newest copy
           cd out
           git init -q -b feed
           git config user.name "github-actions[bot]"
@@ -26,3 +37,22 @@ jobs:
           git add feed.json
           git commit -qm "Headlines"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" feed
+      - name: Is the next one already waiting?
+        id: line
+        run: |
+          n=$(gh run list -R ${{ github.repository }} --workflow feed.yml --status waiting --json databaseId --jq length)
+          echo "$n waiting"
+          echo "next=$([ "$n" = 0 ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+          echo "began=$(date +%s)" >> "$GITHUB_OUTPUT"
+  next:
+    needs: feed
+    if: always() && needs.feed.outputs.next != 'no'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: half-hour
+    steps:
+      - name: Start the next one
+        run: |
+          waited=$(( ($(date +%s) - ${{ needs.feed.outputs.began || 0 }}) / 60 ))
+          if [ "$waited" -lt 15 ]; then echo "The half-hour environment has no wait timer, so this stops here."; exit 0; fi
+          gh workflow run feed.yml -R ${{ github.repository }}
