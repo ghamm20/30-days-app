@@ -261,7 +261,8 @@ ol li.st .tx ul{margin:6px 0 0;padding-left:20px}ol li.st .tx ul li{counter-incr
 <div id="clock" class="full" role="dialog" aria-modal="true" aria-label="Timer" hidden><h1 id="ch"></h1><div><div class="big1" id="ct">0:00</div><p class="lead" id="cp" aria-live="assertive"></p></div><button id="cx">Stop</button></div>
 <div id="lite" role="dialog" aria-label="Screen light" hidden><button>Turn off the light</button><p>Turn your screen all the way up.</p></div>
 <div id="step" class="full" role="dialog" aria-modal="true" aria-label="Steps" hidden><div class="top"><span><span id="n"></span><br><span style="font-weight:500">Slow breath. One step at a time.</span></span><button id="x">Close</button></div><div id="sf"></div><div class="txt" aria-live="polite"><span id="t"></span></div><button id="say" class="tb" style="margin-bottom:12px" hidden><svg class="i" aria-hidden="true"><use href="#i-volume"/></svg><span>Read it to me</span></button><div class="bar"><button id="p">Back</button><button id="nx" class="go">Next</button></div></div>
-<script>
+<script>/* older Android web engines */for(const C of[Element,Document,DocumentFragment])if(!C.prototype.replaceChildren)C.prototype.replaceChildren=function(...k){while(this.lastChild)this.removeChild(this.lastChild);this.append(...k)};
+
 const FR=(()=>{try{return self!==top}catch(e){return true}})();if(FR)document.body.classList.add('fr');const $=i=>document.getElementById(i),cards=[...document.querySelectorAll('.card')];
 let HERE='';const to=h=>{HERE=h.replace('#','');try{history.pushState(null,'','#'+HERE)}catch(e){try{location.hash=HERE}catch(x){}}route()};
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="#"]');if(!a||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();to(a.getAttribute('href'))});
