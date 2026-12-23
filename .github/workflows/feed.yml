@@ -1,0 +1,28 @@
+name: Collect headlines
+on:
+  schedule:
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+  push:
+    paths: ['feed/**', '.github/workflows/feed.yml']
+permissions:
+  contents: write
+concurrency:
+  group: feed
+  cancel-in-progress: false
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p out && python3 feed/build_feed.py out/feed.json
+      - name: Save to the feed branch, keeping only the newest copy
+        run: |
+          cd out
+          git init -q -b feed
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add feed.json
+          git commit -qm "Headlines"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" feed
